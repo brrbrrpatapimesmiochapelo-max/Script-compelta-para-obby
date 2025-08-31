@@ -1,0 +1,82 @@
+--// Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local hrp = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+
+--// Variables
+local markedPosition = nil
+local defaultWalkSpeed = humanoid.WalkSpeed
+local speedBoostActive = false
+local wallsDisabled = false
+
+--// GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 180)
+mainFrame.Position = UDim2.new(0.5, -110, 0.5, -90)
+mainFrame.BackgroundColor3 = Color3.fromRGB(50,50,50)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local function createButton(text, position)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 200, 0, 30)
+    btn.Position = position
+    btn.BackgroundColor3 = Color3.fromRGB(80,80,80)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Text = text
+    btn.Parent = mainFrame
+    return btn
+end
+
+local markBtn = createButton("Marcar Lugar", UDim2.new(0,10,0,10))
+local goBtn = createButton("Ir para o Lugar", UDim2.new(0,10,0,50))
+local speedBtn = createButton("Aumentar Velocidade", UDim2.new(0,10,0,90))
+local hitboxBtn = createButton("Desativar Paredes", UDim2.new(0,10,0,130))
+
+--// Button Functions
+markBtn.MouseButton1Click:Connect(function()
+    markedPosition = hrp.Position
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+    speedBoostActive = not speedBoostActive
+end)
+
+hitboxBtn.MouseButton1Click:Connect(function()
+    wallsDisabled = not wallsDisabled
+    hitboxBtn.Text = wallsDisabled and "Ativar Paredes" or "Desativar Paredes"
+end)
+
+--// Smooth move to marked position atravessando obstáculos
+goBtn.MouseButton1Click:Connect(function()
+    if not markedPosition then return end
+    while (hrp.Position - markedPosition).Magnitude > 1 do
+        local direction = (markedPosition - hrp.Position).Unit
+        hrp.CFrame = hrp.CFrame + direction * humanoid.WalkSpeed * 0.03 -- suaviza movimento
+        RunService.RenderStepped:Wait()
+    end
+end)
+
+--// RunService loop
+RunService.RenderStepped:Connect(function()
+    -- Forçar velocidade
+    humanoid.WalkSpeed = speedBoostActive and defaultWalkSpeed * 1.4 or defaultWalkSpeed
+
+    -- Desativar colisão das paredes
+    if wallsDisabled then
+        for _, part in pairs(Workspace:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide and part.Parent ~= character then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
